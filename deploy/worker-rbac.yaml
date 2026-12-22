@@ -1,0 +1,167 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: k8s-risk-disposable
+  namespace: kube-system
+data:
+  disposable: "true"
+  cluster: "k8s-risk-sim"
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: k8s-risk-system
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: k8s-risk-worker
+  namespace: k8s-risk-system
+automountServiceAccountToken: false
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: k8s-risk-worker-kubesys-read
+  namespace: kube-system
+rules:
+  - apiGroups: [""]
+    resources: ["configmaps"]
+    resourceNames: ["k8s-risk-disposable"]
+    verbs: ["get"]
+  - apiGroups: [""]
+    resources: ["services"]
+    resourceNames: ["kube-dns"]
+    verbs: ["get"]
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["get", "list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: k8s-risk-worker-kubesys-read
+  namespace: kube-system
+subjects:
+  - kind: ServiceAccount
+    name: k8s-risk-worker
+    namespace: k8s-risk-system
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: k8s-risk-worker-kubesys-read
+---
+# ClusterRole with NO cluster-wide Secret or workload access.
+# The worker can manage namespaces and bind ONLY the 'k8s-risk-sim-ns' ClusterRole inside sim-* namespaces
+# (enforced by both RBAC resourceNames on bind and ValidatingAdmissionPolicy below).
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: k8s-risk-worker
+rules:
+  - apiGroups: [""]
+    resources: ["namespaces"]
+    verbs: ["get", "list", "create", "delete"]
+  - apiGroups: ["rbac.authorization.k8s.io"]
+    resources: ["rolebindings"]
+    verbs: ["get", "create", "delete"]
+  - apiGroups: ["rbac.authorization.k8s.io"]
+    resources: ["clusterroles"]
+    resourceNames: ["k8s-risk-sim-ns"]
+    verbs: ["bind"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: k8s-risk-worker
+subjects:
+  - kind: ServiceAccount
+    name: k8s-risk-worker
+    namespace: k8s-risk-system
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: k8s-risk-worker
+---
+# Permissions granted ONLY via per-namespace RoleBindings inside ephemeral sim-* namespaces.
+# NOT bound cluster-wide.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: k8s-risk-sim-ns
+rules:
+  - apiGroups: [""]
+    resources: ["pods", "pods/log", "services", "configmaps", "secrets", "resourcequotas", "limitranges", "events"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  - apiGroups: ["apps"]
+    resources: ["deployments", "statefulsets", "daemonsets", "replicasets"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  - apiGroups: ["batch"]
+    resources: ["jobs", "cronjobs"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  - apiGroups: ["policy"]
+    resources: ["poddisruptionbudgets"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  - apiGroups: ["networking.k8s.io"]
+    resources: ["networkpolicies"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+---
+# Admission policy restricting the worker to binding k8s-risk-sim-ns ONLY inside sim-* namespaces.
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: k8s-risk-worker-rolebinding-scope
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: ["rbac.authorization.k8s.io"]
+        apiVersions: ["v1"]
+        operations: ["CREATE", "UPDATE", "DELETE"]
+        resources: ["rolebindings"]
+  matchConditions:
+    - name: is-worker
+      expression: "request.userInfo.username == 'system:serviceaccount:k8s-risk-system:k8s-risk-worker'"
+  validations:
+    - expression: "request.namespace.startsWith('sim-')"
+      message: "k8s-risk-worker may only manage RoleBindings inside sim-* namespaces."
+    - expression: "request.operation == 'DELETE' || (object.roleRef.kind == 'ClusterRole' && object.roleRef.name == 'k8s-risk-sim-ns')"
+      message: "k8s-risk-worker may only bind ClusterRole/k8s-risk-sim-ns."
+    - expression: "request.operation == 'DELETE' || object.subjects.all(s, s.kind == 'ServiceAccount' && s.namespace == 'k8s-risk-system' && s.name == 'k8s-risk-worker')"
+      message: "k8s-risk-worker RoleBindings may only target ServiceAccount k8s-risk-system/k8s-risk-worker."
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: k8s-risk-worker-rolebinding-scope
+spec:
+  policyName: k8s-risk-worker-rolebinding-scope
+  validationActions: ["Deny"]
+---
+# Admission policy preventing the worker from creating or deleting non-sim-* namespaces.
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: k8s-risk-worker-namespace-scope
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        operations: ["CREATE", "DELETE"]
+        resources: ["namespaces"]
+  matchConditions:
+    - name: is-worker
+      expression: "request.userInfo.username == 'system:serviceaccount:k8s-risk-system:k8s-risk-worker'"
+  validations:
+    - expression: "request.operation == 'DELETE' ? oldObject.metadata.name.startsWith('sim-') : object.metadata.name.startsWith('sim-')"
+      message: "k8s-risk-worker may only create or delete sim-* namespaces."
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: k8s-risk-worker-namespace-scope
+spec:
+  policyName: k8s-risk-worker-namespace-scope
+  validationActions: ["Deny"]

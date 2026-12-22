@@ -1,0 +1,137 @@
+{
+  "policyCases": [
+    {
+      "name": "valid-deployment",
+      "allowed": true,
+      "yaml": "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: web\n  namespace: prod\nspec:\n  replicas: 1\n  selector:\n    matchLabels:\n      app: web\n  template:\n    metadata:\n      labels:\n        app: web\n    spec:\n      automountServiceAccountToken: false\n      imagePullSecrets:\n        - name: reg-cred\n      containers:\n        - name: app\n          image: nginx:1.27.3\n          securityContext:\n            allowPrivilegeEscalation: false\n            capabilities:\n              add: [\"NET_BIND_SERVICE\"]\n          env:\n            - name: DB_PASSWORD\n              value: real-secret-value-xyz\n",
+      "mustNotContain": ["namespace: prod", "imagePullSecrets", "real-secret-value-xyz"],
+      "mustContain": ["automountServiceAccountToken: false", "dummy-redacted"]
+    },
+    {
+      "name": "non-workload-configmap-no-spec",
+      "allowed": true,
+      "yaml": "apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: app-cfg\ndata:\n  MODE: prod\n",
+      "mustNotContain": ["spec:"],
+      "mustContain": ["kind: ConfigMap"]
+    },
+    {
+      "name": "valid-secret-redacted",
+      "allowed": true,
+      "yaml": "apiVersion: v1\nkind: Secret\nmetadata:\n  name: app-sec\ndata:\n  key: c3VwZXItc2VjcmV0\nstringData:\n  token: super-secret-literal\n",
+      "mustNotContain": ["c3VwZXItc2VjcmV0", "super-secret-literal"],
+      "mustContain": ["dummy-value"]
+    },
+    {
+      "name": "disallowed-networkpolicy",
+      "allowed": false,
+      "yaml": "apiVersion: networking.k8s.io/v1\nkind: NetworkPolicy\nmetadata:\n  name: bypass\nspec:\n  podSelector: {}\n"
+    },
+    {
+      "name": "disallowed-service-account",
+      "allowed": false,
+      "yaml": "apiVersion: v1\nkind: ServiceAccount\nmetadata:\n  name: custom-sa\n"
+    },
+    {
+      "name": "disallowed-service-nodeport",
+      "allowed": false,
+      "yaml": "apiVersion: v1\nkind: Service\nmetadata:\n  name: web\nspec:\n  type: NodePort\n  ports:\n    - port: 80\n"
+    },
+    {
+      "name": "disallowed-service-external-ips",
+      "allowed": false,
+      "yaml": "apiVersion: v1\nkind: Service\nmetadata:\n  name: web\nspec:\n  type: ClusterIP\n  externalIPs:\n    - 203.0.113.10\n  ports:\n    - port: 80\n"
+    },
+    {
+      "name": "disallowed-unapproved-registry",
+      "allowed": false,
+      "yaml": "apiVersion: v1\nkind: Pod\nmetadata:\n  name: bad-reg\nspec:\n  containers:\n    - name: app\n      image: evil.registry.example/app:1.0\n"
+    },
+    {
+      "name": "disallowed-privileged",
+      "allowed": false,
+      "yaml": "apiVersion: v1\nkind: Pod\nmetadata:\n  name: priv\nspec:\n  containers:\n    - name: app\n      image: nginx:1.27.3\n      securityContext:\n        privileged: true\n"
+    },
+    {
+      "name": "disallowed-capability-sys-admin",
+      "allowed": false,
+      "yaml": "apiVersion: v1\nkind: Pod\nmetadata:\n  name: cap\nspec:\n  containers:\n    - name: app\n      image: nginx:1.27.3\n      securityContext:\n        capabilities:\n          add: [\"SYS_ADMIN\"]\n"
+    },
+    {
+      "name": "disallowed-automount-token",
+      "allowed": false,
+      "yaml": "apiVersion: v1\nkind: Pod\nmetadata:\n  name: sa-tok\nspec:\n  automountServiceAccountToken: true\n  containers:\n    - name: app\n      image: nginx:1.27.3\n"
+    },
+    {
+      "name": "disallowed-host-network",
+      "allowed": false,
+      "yaml": "apiVersion: v1\nkind: Pod\nmetadata:\n  name: hostnet\nspec:\n  hostNetwork: true\n  containers:\n    - name: app\n      image: nginx:1.27.3\n"
+    },
+    {
+      "name": "disallowed-host-path",
+      "allowed": false,
+      "yaml": "apiVersion: v1\nkind: Pod\nmetadata:\n  name: hostvol\nspec:\n  volumes:\n    - name: h\n      hostPath:\n        path: /etc\n  containers:\n    - name: app\n      image: nginx:1.27.3\n"
+    },
+    {
+      "name": "disallowed-configmap-secret-key",
+      "allowed": false,
+      "yaml": "apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: bad-cm\ndata:\n  API_TOKEN: abc123\n"
+    },
+    {
+      "name": "disallowed-configmap-secret-value",
+      "allowed": false,
+      "yaml": "apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: bad-cm-val\ndata:\n  DSN: postgres://admin:s3cr3t@db.internal:5432/app\n"
+    },
+    {
+      "name": "disallowed-annotation-secret",
+      "allowed": false,
+      "yaml": "apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: bad-ann\n  annotations:\n    app.example/client-secret: xyz\ndata:\n  MODE: dev\n"
+    },
+    {
+      "name": "disallowed-command-secret-flag",
+      "allowed": false,
+      "yaml": "apiVersion: v1\nkind: Pod\nmetadata:\n  name: bad-cmd\nspec:\n  containers:\n    - name: app\n      image: nginx:1.27.3\n      command: [\"./app\", \"--password=hunter2\"]\n"
+    }
+  ],
+  "sanitizerCases": [
+    {
+      "name": "pem-private-key",
+      "input": "key=-----BEGIN RSA PRIVATE KEY-----ABC123-----END RSA PRIVATE KEY-----",
+      "mustNotContain": ["ABC123", "BEGIN RSA PRIVATE KEY"]
+    },
+    {
+      "name": "jwt-token",
+      "input": "auth eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.signature123",
+      "mustNotContain": ["eyJhbGciOiJIUzI1NiJ9", "signature123"]
+    },
+    {
+      "name": "aws-access-key",
+      "input": "failed AKIAIOSFODNN7EXAMPLE in env",
+      "mustNotContain": ["AKIAIOSFODNN7EXAMPLE"]
+    },
+    {
+      "name": "github-token",
+      "input": "token ghp_abcdefghijklmnopqrstuvwxyz123456",
+      "mustNotContain": ["ghp_abcdefghijklmnopqrstuvwxyz123456"]
+    },
+    {
+      "name": "uri-credentials",
+      "input": "postgres://alice:TopSecretPw@db:5432/risk",
+      "mustNotContain": ["TopSecretPw"]
+    },
+    {
+      "name": "bearer-token",
+      "input": "Authorization: Bearer my.secret.bearer-token",
+      "mustNotContain": ["my.secret.bearer-token"]
+    },
+    {
+      "name": "sensitive-kv",
+      "input": "startup failed password=hunter2 token:abc999",
+      "mustNotContain": ["hunter2", "abc999"]
+    },
+    {
+      "name": "benign-message",
+      "input": "Rollout completed for Deployment/web",
+      "mustContain": ["Rollout completed for Deployment/web"]
+    }
+  ]
+}

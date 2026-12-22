@@ -1,0 +1,390 @@
+/* Base layout and theme defaults (minimal styling, mobile-first, zero horizontal overflow). */
+:root {
+  color-scheme: light dark;
+  font-family: system-ui, sans-serif;
+  line-height: 1.5;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  max-width: 100%;
+  overflow-x: clip;
+}
+
+main {
+  width: 100%;
+  max-width: 56rem;
+  min-width: 0;
+  margin: 0 auto;
+  padding: 1.25rem;
+  overflow-wrap: anywhere;
+}
+
+/* Header & clickable brand logo */
+.app-header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1rem;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.75rem;
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid rgba(128, 128, 128, 0.35);
+}
+
+.brand-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: inherit;
+  text-decoration: none;
+  font-weight: 700;
+  font-size: 1.2rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.brand-link:hover,
+.brand-link:focus-visible {
+  text-decoration: underline;
+}
+
+.brand-logo {
+  width: 1.5rem;
+  height: 1.5rem;
+  flex-shrink: 0;
+  color: #2f855a;
+}
+
+.header-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: center;
+  min-width: 0;
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1rem;
+  align-items: flex-end;
+  justify-content: space-between;
+  margin: 0.5rem 0;
+  min-width: 0;
+}
+
+.controls > label,
+.controls > div {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.block {
+  display: block;
+  margin: 0.75rem 0;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin: 0.5rem 0;
+  min-width: 0;
+}
+
+.field-label {
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+/* Navigation & mobile menu toggle */
+.nav-bar {
+  margin: 0.75rem 0;
+}
+
+.menu-toggle {
+  display: none;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 44px;
+  padding: 0.5rem 0.9rem;
+  font: inherit;
+  cursor: pointer;
+}
+
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0.5rem 0;
+  min-width: 0;
+}
+
+.tabs a,
+.tabs button {
+  min-height: 40px;
+}
+
+.tabs a[aria-current="page"],
+.tabs button[aria-pressed="true"] {
+  font-weight: 700;
+  text-decoration: underline;
+}
+
+/* Status feedback banners */
+.banner {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.65rem 0.85rem;
+  margin: 0.75rem 0;
+  border-left: 4px solid #718096;
+  background: rgba(128, 128, 128, 0.1);
+  overflow-wrap: anywhere;
+}
+
+.banner-error {
+  border-color: #c53030;
+  color: inherit;
+}
+
+.banner-success {
+  border-color: #2f855a;
+  color: inherit;
+}
+
+.banner-close {
+  padding: 0.2rem 0.55rem;
+  min-height: 32px;
+  flex-shrink: 0;
+}
+
+/* Form controls */
+.waiver-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: 0.75rem;
+  margin: 1rem 0;
+}
+
+.muted {
+  opacity: 0.8;
+  font-size: 0.9rem;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.45rem 0.85rem;
+  min-height: 40px;
+  border: 1px solid currentColor;
+  color: inherit;
+  text-decoration: none;
+  font-size: 0.9rem;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+input[type="text"],
+input[type="datetime-local"],
+input:not([type]),
+input[type="file"],
+select,
+textarea {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  padding: 0.45rem 0.6rem;
+  font: inherit;
+  box-sizing: border-box;
+}
+
+textarea {
+  display: block;
+  min-height: 12rem;
+  height: 16rem;
+  margin: 0.25rem 0 0.75rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  resize: vertical;
+}
+
+button {
+  min-height: 40px;
+  padding: 0.45rem 0.9rem;
+  font: inherit;
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+/* Result lists and severity indicators */
+ul {
+  list-style: none;
+  padding: 0;
+  margin: 0.75rem 0;
+}
+
+li {
+  border-left: 4px solid #b7791f;
+  padding: 0.5rem 0.8rem;
+  margin: 0.6rem 0;
+  overflow-wrap: anywhere;
+}
+
+li.CRITICAL,
+li.FAIL {
+  border-color: #c53030;
+}
+
+li.HIGH {
+  border-color: #dd6b20;
+}
+
+li.PASS {
+  border-color: #2f855a;
+}
+
+li.NOT_EVALUATED {
+  border-color: #718096;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  overflow-wrap: anywhere;
+}
+
+h1 {
+  font-size: 1.45rem;
+  margin: 0.5rem 0;
+}
+
+h2.BLOCK {
+  color: #e53e3e;
+}
+
+h2.WARN {
+  color: #b7791f;
+}
+
+h2.PASS {
+  color: #2f855a;
+}
+
+h2.NOT_EVALUATED {
+  color: #718096;
+}
+
+/* Custom 404 page */
+.not-found {
+  padding: 2rem 0;
+  text-align: center;
+}
+
+.not-found-code {
+  font-size: 3rem;
+  font-weight: 700;
+  margin: 0;
+}
+
+/* Footer */
+.app-footer {
+  margin-top: 2.5rem;
+  padding-top: 1rem;
+  border-top: 1px solid rgba(128, 128, 128, 0.35);
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  font-size: 0.9rem;
+}
+
+.footer-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+}
+
+.footer-links a {
+  color: inherit;
+  text-decoration: underline;
+  overflow-wrap: anywhere;
+}
+
+/* Mobile optimization (zero horizontal scroll, comfortable touch targets) */
+@media (max-width: 640px) {
+  main {
+    padding: 0.9rem;
+  }
+
+  .app-header {
+    align-items: flex-start;
+  }
+
+  .header-meta {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .menu-toggle {
+    display: inline-flex;
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .nav-bar .tabs {
+    display: none;
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .nav-bar .tabs.is-open {
+    display: flex;
+  }
+
+  .nav-bar .tabs a,
+  .nav-bar .tabs button {
+    width: 100%;
+    min-height: 44px;
+    text-align: left;
+    justify-content: flex-start;
+  }
+
+  .controls {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .controls .btn,
+  .controls button {
+    width: 100%;
+  }
+
+  button,
+  .btn {
+    min-height: 44px;
+  }
+
+  .waiver-form {
+    grid-template-columns: 1fr;
+  }
+
+  .footer-links {
+    flex-direction: column;
+    gap: 0.4rem;
+  }
+}

@@ -1,0 +1,68 @@
+services:
+  db:
+    image: postgres:18
+    environment:
+      POSTGRES_DB: risk
+      POSTGRES_USER: risk
+      POSTGRES_PASSWORD: "${DB_PASSWORD:?Set DB_PASSWORD (see .env.example)}"
+      WORKER_DB_USER: "${WORKER_DB_USER:-risk_worker}"
+      WORKER_DB_PASSWORD: "${WORKER_DB_PASSWORD:?Set WORKER_DB_PASSWORD (see .env.example)}"
+    volumes:
+      - pgdata:/var/lib/postgresql
+      - ./deploy/db-init:/docker-entrypoint-initdb.d:ro
+    networks: [internal]
+    healthcheck: {test: ["CMD-SHELL", "pg_isready -U risk -d risk"], interval: 5s, retries: 20}
+  api:
+    build: ./backend
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/risk
+      SPRING_DATASOURCE_USERNAME: risk
+      SPRING_DATASOURCE_PASSWORD: "${DB_PASSWORD:?Set DB_PASSWORD (see .env.example)}"
+      OIDC_ENABLED: "${OIDC_ENABLED:-false}"
+      OIDC_ISSUER_URI: "${OIDC_ISSUER_URI:-}"
+      OIDC_JWK_SET_URI: "${OIDC_JWK_SET_URI:-}"
+      OIDC_CLIENT_ID: "${OIDC_CLIENT_ID:-}"
+      OIDC_CLIENT_SECRET: "${OIDC_CLIENT_SECRET:-}"
+      OIDC_GROUPS_CLAIM: "${OIDC_GROUPS_CLAIM:-groups}"
+      OIDC_ADMIN_GROUP: "${OIDC_ADMIN_GROUP:-platform-admins}"
+      LOCAL_TEAM: "${LOCAL_TEAM:-default}"
+      SIM_ALLOWED_REGISTRIES: "${SIM_ALLOWED_REGISTRIES:-docker.io,registry.k8s.io,ghcr.io,public.ecr.aws,gcr.io}"
+      SIM_TOTAL_TIMEOUT_SECONDS: "${SIM_TOTAL_TIMEOUT_SECONDS:-210}"
+      SIM_CLEANUP_TIMEOUT_SECONDS: "${SIM_CLEANUP_TIMEOUT_SECONDS:-30}"
+    networks: [internal]
+    depends_on: {db: {condition: service_healthy}}
+  web:
+    build: ./frontend
+    ports: ["127.0.0.1:3000:80"]
+    networks: [edge, internal]
+    depends_on: [api]
+  worker:
+    profiles: ["simulation"]
+    build: ./worker
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/risk
+      SPRING_DATASOURCE_USERNAME: "${WORKER_DB_USER:-risk_worker}"
+      SPRING_DATASOURCE_PASSWORD: "${WORKER_DB_PASSWORD:?Set WORKER_DB_PASSWORD (see .env.example)}"
+      SIM_KUBECONFIG: /kube/worker.kubeconfig
+      SIM_ALLOWED_CONTEXT_PREFIX: "${SIM_ALLOWED_CONTEXT_PREFIX:-kind-}"
+      SIM_ALLOWED_REGISTRIES: "${SIM_ALLOWED_REGISTRIES:-docker.io,registry.k8s.io,ghcr.io,public.ecr.aws,gcr.io}"
+      SIM_PROBE_IMAGE: "${SIM_PROBE_IMAGE:-docker.io/library/busybox:1.36.1}"
+      SIM_STABILITY_SECONDS: "${SIM_STABILITY_SECONDS:-15}"
+      SIM_TOTAL_TIMEOUT_SECONDS: "${SIM_TOTAL_TIMEOUT_SECONDS:-210}"
+      SIM_PREFLIGHT_TIMEOUT_SECONDS: "${SIM_PREFLIGHT_TIMEOUT_SECONDS:-40}"
+      SIM_BASELINE_TIMEOUT_SECONDS: "${SIM_BASELINE_TIMEOUT_SECONDS:-45}"
+      SIM_CANDIDATE_TIMEOUT_SECONDS: "${SIM_CANDIDATE_TIMEOUT_SECONDS:-60}"
+      SIM_ROLLBACK_TIMEOUT_SECONDS: "${SIM_ROLLBACK_TIMEOUT_SECONDS:-45}"
+      SIM_CLEANUP_TIMEOUT_SECONDS: "${SIM_CLEANUP_TIMEOUT_SECONDS:-30}"
+    volumes:
+      - "${WORKER_KUBECONFIG_PATH:-./.local/worker.kubeconfig}:/kube/worker.kubeconfig:ro"
+    networks: [internal, kind]
+    depends_on: {db: {condition: service_healthy}, api: {condition: service_started}}
+volumes: {pgdata: {}}
+networks:
+  edge: {}
+  internal:
+    internal: true
+  kind:
+    external: true
+    name: kind
