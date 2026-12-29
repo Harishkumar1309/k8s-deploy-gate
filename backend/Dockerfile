@@ -1,4 +1,4 @@
-FROM maven:3.9-eclipse-temurin-25 AS build
+FROM maven:3.10.2-eclipse-temurin-27 AS build
 ARG TARGETARCH
 WORKDIR /app
 RUN apt-get update -qq && apt-get install -y -qq --no-install-recommends curl ca-certificates tar && rm -rf /var/lib/apt/lists/* \
